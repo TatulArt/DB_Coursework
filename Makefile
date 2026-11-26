@@ -2,9 +2,12 @@ DB ?= coursework
 DB_USER ?= postgres
 HOST ?= localhost
 PORT ?= 5432
+DATE_FROM ?= 2026-08-01
+DATE_TO ?= 2026-12-01
+REF_DATE ?= 2026-11-02
 PSQL = psql -U $(DB_USER) -h $(HOST) -p $(PORT)
 
-.PHONY: all createdb reset migrate seed check rebuild
+.PHONY: all createdb reset migrate seed check rebuild reports
 
 all: seed
 	$(MAKE) check
@@ -32,3 +35,7 @@ rebuild: createdb
 	$(MAKE) reset
 	$(MAKE) all
 
+
+reports:
+	$(PSQL) -d $(DB) -v ON_ERROR_STOP=1 -v date_from="$(DATE_FROM)" -v date_to="$(DATE_TO)" \
+	    -v ref_date="$(REF_DATE)" -f db/queries/analytics.sql
