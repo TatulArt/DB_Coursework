@@ -5,6 +5,9 @@ PORT ?= 5432
 DATE_FROM ?= 2026-08-01
 DATE_TO ?= 2026-12-01
 REF_DATE ?= 2026-11-02
+API_PORT ?= 8000
+UI_PORT ?= 8501
+COMPOSE = docker compose -f compose/compose.yaml
 PSQL = psql -U $(DB_USER) -h $(HOST) -p $(PORT)
 
 .PHONY: all createdb reset migrate seed check rebuild reports test
@@ -24,6 +27,7 @@ migrate: createdb
 	$(PSQL) -d $(DB) -v ON_ERROR_STOP=1 -f db/migrations/003_reserve_order_item.sql
 	$(PSQL) -d $(DB) -v ON_ERROR_STOP=1 -f db/migrations/004_order_workflow.sql
 	$(PSQL) -d $(DB) -v ON_ERROR_STOP=1 -f db/migrations/005_reporting_views.sql
+	$(PSQL) -d $(DB) -v ON_ERROR_STOP=1 -f db/migrations/006_automatic_order_warehouse.sql
 
 seed: migrate
 	$(PSQL) -d $(DB) -v ON_ERROR_STOP=1 -f db/seeds/001_demo_data.sql
