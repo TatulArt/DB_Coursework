@@ -118,4 +118,6 @@ JOIN LATERAL (
 WHERE o.status IN ('shipped', 'delivered')
 ORDER BY o.id;
 
+SELECT refresh_monthly_sales();
+
 COMMIT;

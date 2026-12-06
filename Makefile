@@ -10,7 +10,7 @@ UI_PORT ?= 8501
 COMPOSE = docker compose -f compose/compose.yaml
 PSQL = psql -U $(DB_USER) -h $(HOST) -p $(PORT)
 
-.PHONY: all createdb reset migrate seed check rebuild reports test
+.PHONY: all createdb reset migrate seed check rebuild reports test refresh-reports
 
 all: seed
 	$(MAKE) check
@@ -28,6 +28,7 @@ migrate: createdb
 	$(PSQL) -d $(DB) -v ON_ERROR_STOP=1 -f db/migrations/004_order_workflow.sql
 	$(PSQL) -d $(DB) -v ON_ERROR_STOP=1 -f db/migrations/005_reporting_views.sql
 	$(PSQL) -d $(DB) -v ON_ERROR_STOP=1 -f db/migrations/006_automatic_order_warehouse.sql
+	$(PSQL) -d $(DB) -v ON_ERROR_STOP=1 -f db/migrations/007_monthly_sales_snapshot.sql
 
 seed: migrate
 	$(PSQL) -d $(DB) -v ON_ERROR_STOP=1 -f db/seeds/001_demo_data.sql
@@ -42,6 +43,9 @@ rebuild: createdb
 reports:
 	$(PSQL) -d $(DB) -v ON_ERROR_STOP=1 -v date_from="$(DATE_FROM)" -v date_to="$(DATE_TO)" \
 	    -v ref_date="$(REF_DATE)" -f db/queries/analytics.sql
+
+refresh-reports:
+	$(PSQL) -d $(DB) -v ON_ERROR_STOP=1 -c "SELECT refresh_monthly_sales();"
 
 test:
 	PGHOST="$(HOST)" PGPORT="$(PORT)" PGUSER="$(DB_USER)" python3 db/tests/run.py

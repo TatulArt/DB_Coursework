@@ -11,7 +11,6 @@ DB_DIRECTORY = Path(__file__).resolve().parents[1]
 PSQL = ["psql", "-X", "--no-password", "-v", "ON_ERROR_STOP=1"]
 CUSTOMER = "(SELECT id FROM customers WHERE email = 'workflow@test.example')"
 PRODUCT = "(SELECT id FROM products WHERE sku = 'TEST-ITEM')"
-WAREHOUSE = "(SELECT id FROM warehouses WHERE name = 'Тестовый склад')"
 
 
 def run_psql(*arguments, database=DB_NAME):
@@ -107,14 +106,15 @@ def create_order():
 
 
 def reserve(order_id):
-    return f"SELECT reserve_order_item({order_id}, {PRODUCT}, {WAREHOUSE}, 1)"
+    warehouse = f"choose_order_warehouse(ARRAY[{PRODUCT}], ARRAY[1])"
+    return f"SELECT reserve_order_item({order_id}, {PRODUCT}, {warehouse}, 1)"
 
 
 def concurrent_tests():
     first_order = create_order()
     second_order = create_order()
     race(reserve(first_order), reserve(second_order), finish="COMMIT",
-         expected_error="Недостаточно товара")
+         expected_error="не хватает товара для всего заказа")
     expect(f"SELECT count(*) FROM order_items WHERE order_id = {first_order}", "1")
     expect(f"SELECT count(*) FROM order_items WHERE order_id = {second_order}", "0")
     expect("SELECT available_quantity, reserved_quantity FROM product_stock", "0|1")
@@ -142,9 +142,12 @@ def main():
             run_psql("-f", str(migration))
         run_psql("-f", str(DB_DIRECTORY / "tests" / "fixtures.sql"))
         run_psql("-f", str(DB_DIRECTORY / "tests" / "workflow.sql"))
+        run_psql("-f", str(DB_DIRECTORY / "tests" / "warehouse_selection.sql"))
         expect("SELECT count(*) FROM orders", "0")
         expect("SELECT available_quantity, reserved_quantity FROM product_stock", "1|0")
         print("OK: заказ, резерв, оплата, доставка, аудит и откат", flush=True)
+        run_psql("-f", str(DB_DIRECTORY / "tests" / "reporting.sql"))
+        print("OK: продажи, задолженность и остатки на контрольных данных", flush=True)
         concurrent_tests()
     finally:
         run_psql("-c", f"DROP DATABASE {DB_NAME} WITH (FORCE)", database="postgres")
