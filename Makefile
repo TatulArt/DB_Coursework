@@ -10,7 +10,7 @@ UI_PORT ?= 8501
 COMPOSE = docker compose -f compose/compose.yaml
 PSQL = psql -U $(DB_USER) -h $(HOST) -p $(PORT)
 
-.PHONY: all createdb reset migrate seed check rebuild reports test refresh-reports
+.PHONY: all createdb reset migrate seed check rebuild reports test run stop logs refresh-reports db-admin
 
 all: seed
 	$(MAKE) check
@@ -49,3 +49,16 @@ refresh-reports:
 
 test:
 	PGHOST="$(HOST)" PGPORT="$(PORT)" PGUSER="$(DB_USER)" python3 db/tests/run.py
+
+run:
+	API_PORT="$(API_PORT)" UI_PORT="$(UI_PORT)" $(COMPOSE) up --build --wait --wait-timeout 120
+	@printf 'Streamlit: http://127.0.0.1:%s\nFastAPI:   http://127.0.0.1:%s/docs\n' "$(UI_PORT)" "$(API_PORT)"
+
+stop:
+	$(COMPOSE) --profile db-admin down
+
+logs:
+	$(COMPOSE) logs --follow
+
+db-admin:
+	bash compose/start-db-admin.sh

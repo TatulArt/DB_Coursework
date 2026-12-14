@@ -1,0 +1,89 @@
+name: db-coursework
+
+services:
+  db:
+    build:
+      context: ..
+      dockerfile: compose/Dockerfile
+      target: db
+    environment:
+      POSTGRES_DB: coursework
+      POSTGRES_USER: coursework
+      POSTGRES_PASSWORD: coursework_local
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "PGPASSWORD=$${POSTGRES_PASSWORD} psql -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\" -XqAt -c 'SELECT 1 FROM order_summary WHERE false UNION ALL SELECT 1' | grep -qx 1"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build:
+      context: ..
+      dockerfile: compose/Dockerfile
+      target: api
+    environment:
+      DATABASE_URL: postgresql://coursework:coursework_local@db:5432/coursework
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/categories', timeout=3).close()"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  ui:
+    build:
+      context: ..
+      dockerfile: compose/Dockerfile
+      target: ui
+    environment:
+      API_BASE_URL: http://api:8000
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${UI_PORT:-8501}:8501"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8501/_stcore/health', timeout=3).close()"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  pgadmin:
+    profiles: ["db-admin"]
+    build:
+      context: ..
+      dockerfile: compose/Dockerfile
+      target: pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: db-admin@example.com
+      PGADMIN_DEFAULT_PASSWORD_FILE: /run/secrets/pgadmin_password
+      PGADMIN_DISABLE_POSTFIX: "1"
+      PGADMIN_LISTEN_PORT: "8080"
+    secrets:
+      - pgadmin_password
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:5050:8080"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/misc/ping"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  postgres_data:
+  pgadmin_data:
+
+secrets:
+  pgadmin_password:
+    environment: PGADMIN_PASSWORD
