@@ -10,7 +10,7 @@ UI_PORT ?= 8501
 COMPOSE = docker compose -f compose/compose.yaml
 PSQL = psql -U $(DB_USER) -h $(HOST) -p $(PORT)
 
-.PHONY: all createdb reset migrate seed check rebuild reports test run stop logs refresh-reports data benchmark-data db-admin
+.PHONY: all createdb reset migrate seed check rebuild reports test run stop logs refresh-reports data benchmark-data benchmark-plans db-admin
 
 all: seed
 	$(MAKE) check
@@ -30,6 +30,7 @@ migrate: createdb
 	$(PSQL) -d $(DB) -v ON_ERROR_STOP=1 -f db/migrations/006_automatic_order_warehouse.sql
 	$(PSQL) -d $(DB) -v ON_ERROR_STOP=1 -f db/migrations/007_monthly_sales_snapshot.sql
 	$(PSQL) -d $(DB) -v ON_ERROR_STOP=1 -f db/migrations/008_generated_data_batches.sql
+	$(PSQL) -d $(DB) -v ON_ERROR_STOP=1 -f db/migrations/009_reporting_indexes.sql
 
 seed: migrate
 	$(PSQL) -d $(DB) -v ON_ERROR_STOP=1 -f db/seeds/001_demo_data.sql
@@ -66,6 +67,9 @@ data:
 
 benchmark-data:
 	bash compose/load-data.sh benchmark
+
+benchmark-plans:
+	python3 db/benchmarks/run.py
 
 db-admin:
 	bash compose/start-db-admin.sh
